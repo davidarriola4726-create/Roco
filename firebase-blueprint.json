@@ -1,0 +1,115 @@
+{
+  "description": "Esquema Firestore preparado para conectar SISTEMA ROCO a la nube en Firebase.",
+  "entities": {
+    "Product": {
+      "type": "object",
+      "required": ["id", "sku", "name", "stock", "minStock", "salePrice"],
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "sku": { "type": "string", "maxLength": 32 },
+        "name": { "type": "string", "maxLength": 140 },
+        "category": { "type": "string", "maxLength": 80 },
+        "unit": { "type": "string", "maxLength": 32 },
+        "stock": { "type": "number" },
+        "minStock": { "type": "number" },
+        "costPrice": { "type": "number" },
+        "salePrice": { "type": "number" },
+        "updatedAt": { "type": "string" }
+      }
+    },
+    "InventoryEntry": {
+      "type": "object",
+      "required": ["id", "productId", "quantity", "date", "createdBy"],
+      "properties": {
+        "id": { "type": "string" },
+        "productId": { "type": "string" },
+        "productName": { "type": "string", "maxLength": 140 },
+        "quantity": { "type": "number" },
+        "unitCost": { "type": "number" },
+        "supplier": { "type": "string", "maxLength": 120 },
+        "reference": { "type": "string", "maxLength": 80 },
+        "date": { "type": "string" },
+        "notes": { "type": "string", "maxLength": 400 },
+        "createdBy": { "type": "string", "enum": ["admin", "vendedor"] },
+        "createdAt": { "type": "string" }
+      }
+    },
+    "RouteOrder": {
+      "type": "object",
+      "required": ["id", "orderNumber", "routeId", "vendorName", "items", "date", "totalAmount"],
+      "properties": {
+        "id": { "type": "string" },
+        "orderNumber": { "type": "string", "maxLength": 32 },
+        "routeId": { "type": "number", "minimum": 1, "maximum": 12 },
+        "routeName": { "type": "string", "maxLength": 80 },
+        "vendorName": { "type": "string", "maxLength": 120 },
+        "customerName": { "type": "string", "maxLength": 140 },
+        "date": { "type": "string" },
+        "items": { "type": "array" },
+        "totalUnits": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "saleType": { "type": "string", "enum": ["contado", "credito"] },
+        "paymentMethod": { "type": "string", "enum": ["efectivo", "transaccion"] },
+        "createdBy": { "type": "string", "enum": ["admin", "vendedor"] },
+        "createdAt": { "type": "string" }
+      }
+    },
+    "CreditAccount": {
+      "type": "object",
+      "required": ["id", "kind", "entityName", "totalAmount", "balance", "status"],
+      "properties": {
+        "id": { "type": "string" },
+        "kind": { "type": "string", "enum": ["cliente", "proveedor"] },
+        "referenceNumber": { "type": "string", "maxLength": 64 },
+        "entityName": { "type": "string", "maxLength": 140 },
+        "routeId": { "type": "number" },
+        "issueDate": { "type": "string" },
+        "dueDate": { "type": "string" },
+        "totalAmount": { "type": "number" },
+        "paidAmount": { "type": "number" },
+        "balance": { "type": "number" },
+        "status": { "type": "string", "enum": ["pendiente", "parcial", "pagado", "vencido"] }
+      }
+    },
+    "PaymentRecord": {
+      "type": "object",
+      "required": ["id", "creditId", "amount", "method", "date"],
+      "properties": {
+        "id": { "type": "string" },
+        "creditId": { "type": "string" },
+        "amount": { "type": "number" },
+        "method": { "type": "string", "enum": ["efectivo", "transaccion"] },
+        "transactionRef": { "type": "string", "maxLength": 80 },
+        "date": { "type": "string" }
+      }
+    },
+    "Invoice": {
+      "type": "object",
+      "required": ["id", "invoiceNumber", "correlative", "customerName", "total", "status"],
+      "properties": {
+        "id": { "type": "string" },
+        "invoiceNumber": { "type": "string", "maxLength": 32 },
+        "correlative": { "type": "number" },
+        "date": { "type": "string" },
+        "routeId": { "type": "number" },
+        "customerName": { "type": "string", "maxLength": 140 },
+        "customerTaxId": { "type": "string", "maxLength": 40 },
+        "items": { "type": "array" },
+        "subtotal": { "type": "number" },
+        "taxAmount": { "type": "number" },
+        "discount": { "type": "number" },
+        "total": { "type": "number" },
+        "status": { "type": "string", "enum": ["emitida", "pagada", "anulada"] }
+      }
+    }
+  },
+  "firestore": {
+    "products": { "schema": "Product", "path": "products/{productId}" },
+    "inventoryEntries": { "schema": "InventoryEntry", "path": "inventoryEntries/{entryId}" },
+    "orders": { "schema": "RouteOrder", "path": "orders/{orderId}" },
+    "credits": { "schema": "CreditAccount", "path": "credits/{creditId}" },
+    "payments": { "schema": "PaymentRecord", "path": "payments/{paymentId}" },
+    "invoices": { "schema": "Invoice", "path": "invoices/{invoiceId}" },
+    "settings": { "schema": "SystemSettings", "path": "settings/general" }
+  }
+}

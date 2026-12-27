@@ -1,0 +1,6 @@
+{
+  "name": "SISTEMA ROCO",
+  "description": "Sistema de control de inventarios, pedidos para 12 rutas, créditos y pagos en quetzales (GTQ), facturación con correlativo automático e informes semanales, preparado para Firebase.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

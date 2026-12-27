@@ -1,0 +1,203 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: var(--font-sans);
+    background-color: #f8fafc;
+    color: #0f172a;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Smooth focus rings for accessibility */
+:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+/* Subtle custom scrollbars for data tables and dark sidebar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  background: #334155;
+}
+
+.sidebar-scroll::-webkit-scrollbar-thumb:hover {
+  background: #475569;
+}
+
+/* Alert banner gentle emphasis (respects reduced motion) */
+@keyframes alertPulseBorder {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(220, 38, 38, 0);
+  }
+}
+
+.critical-alert-banner {
+  animation: alertPulseBorder 2.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .critical-alert-banner {
+    animation: none;
+  }
+}
+
+/* Vibrant crimson red fused harmoniously with dark charcoal gray + subtle satin texture */
+.roco-red-header {
+  background-color: #991b1b;
+  background-image:
+    /* Subtle center red spotlight behind the logo */
+    radial-gradient(ellipse 58% 135% at 50% 45%, rgba(239, 68, 68, 0.58) 0%, rgba(185, 28, 28, 0.28) 46%, rgba(30, 41, 59, 0) 78%),
+    /* Ultra-fine diagonal cross-weave texture */
+    repeating-linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.035) 0px,
+      rgba(255, 255, 255, 0.035) 1px,
+      transparent 1px,
+      transparent 7px
+    ),
+    repeating-linear-gradient(
+      45deg,
+      rgba(0, 0, 0, 0.045) 0px,
+      rgba(0, 0, 0, 0.045) 1px,
+      transparent 1px,
+      transparent 9px
+    ),
+    /* Smooth dark-gray sides fusing into vibrant crimson center */
+    linear-gradient(
+      90deg,
+      #1f2937 0%,
+      #374151 11%,
+      #7f1d1d 26%,
+      #b91c1c 40%,
+      #dc2626 50%,
+      #b91c1c 60%,
+      #7f1d1d 74%,
+      #374151 89%,
+      #1f2937 100%
+    );
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+/* Harmonious sidebar brand variant: vibrant red spotlight framed by dark slate gray */
+.roco-red-header-sidebar {
+  background-color: #991b1b;
+  background-image:
+    radial-gradient(ellipse 95% 88% at 50% 38%, rgba(239, 68, 68, 0.55) 0%, rgba(185, 28, 28, 0.22) 55%, rgba(15, 23, 42, 0) 85%),
+    repeating-linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.03) 0px,
+      rgba(255, 255, 255, 0.03) 1px,
+      transparent 1px,
+      transparent 7px
+    ),
+    repeating-linear-gradient(
+      45deg,
+      rgba(0, 0, 0, 0.04) 0px,
+      rgba(0, 0, 0, 0.04) 1px,
+      transparent 1px,
+      transparent 9px
+    ),
+    linear-gradient(180deg, #1f2937 0%, #991b1b 22%, #dc2626 50%, #991b1b 78%, #1e293b 100%);
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+/* Clean print stylesheet exclusively for invoices and reports */
+@media print {
+  @page {
+    size: letter;
+    margin: 12mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .print-sheet {
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+  }
+
+  /* When a single-document print modal is open, hide main workspace */
+  body.has-print-modal .workspace-main {
+    display: none !important;
+  }
+
+  body.has-print-modal .print-modal-root {
+    position: static !important;
+    inset: auto !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    display: block !important;
+  }
+
+  .overflow-x-auto {
+    overflow: visible !important;
+  }
+
+  table {
+    page-break-inside: auto;
+  }
+
+  tr {
+    page-break-inside: avoid;
+    page-break-after: auto;
+  }
+}
+
+.print-only {
+  display: none;
+}
