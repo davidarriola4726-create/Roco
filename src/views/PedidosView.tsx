@@ -14,13 +14,24 @@ import { useConfirm } from '../components/ConfirmModal';
 import { PrintHeader } from '../components/PrintHeader';
 import { RocoHeaderBanner } from '../components/RocoHeaderBanner';
 import { usePrintModal } from '../hooks/usePrintModal';
-import { PaymentMethod, RouteInfo, RouteOrder } from '../types/roco';
-import { formatCurrency, formatDateES, formatNumber, todayISO } from '../utils/format';
+import { DiscountType, PaymentMethod, RouteInfo, RouteOrder } from '../types/roco';
+import {
+  computeLineDiscount,
+  formatCurrency,
+  formatDateES,
+  formatDiscount,
+  formatNumber,
+  round2,
+  todayISO,
+} from '../utils/format';
 
 interface DraftLine {
   productId: string;
   quantity: string;
+  costPrice: string;
   unitPrice: string;
+  discountType: DiscountType;
+  discountValue: string;
 }
 
 export function PedidosView() {
@@ -47,7 +58,10 @@ export function PedidosView() {
     {
       productId: dataset.products[0]?.id || '',
       quantity: '20',
+      costPrice: String(dataset.products[0]?.costPrice ?? 0),
       unitPrice: String(dataset.products[0]?.salePrice ?? 0),
+      discountType: dataset.products[0]?.discountType === 'monto' ? 'monto' : 'porcentaje',
+      discountValue: String(dataset.products[0]?.discountValue ?? 0),
     },
   ]);
   const [formError, setFormError] = useState('');
@@ -88,7 +102,10 @@ export function PedidosView() {
       {
         productId: firstProd?.id || '',
         quantity: '10',
+        costPrice: String(firstProd?.costPrice ?? 0),
         unitPrice: String(firstProd?.salePrice ?? 0),
+        discountType: firstProd?.discountType === 'monto' ? 'monto' : 'porcentaje',
+        discountValue: String(firstProd?.discountValue ?? 0),
       },
     ]);
   };
@@ -100,7 +117,12 @@ export function PedidosView() {
         const next = { ...line, ...patch };
         if (patch.productId) {
           const p = dataset.products.find((prod) => prod.id === patch.productId);
-          if (p) next.unitPrice = String(p.salePrice);
+          if (p) {
+            next.costPrice = String(p.costPrice);
+            next.unitPrice = String(p.salePrice);
+            next.discountType = p.discountType === 'monto' ? 'monto' : 'porcentaje';
+            next.discountValue = String(p.discountValue ?? 0);
+          }
         }
         return next;
       })
@@ -112,9 +134,18 @@ export function PedidosView() {
   };
 
   const draftTotalUnits = lines.reduce((acc, l) => acc + (Number(l.quantity) || 0), 0);
-  const draftTotalAmount = lines.reduce(
-    (acc, l) => acc + (Number(l.quantity) || 0) * (Number(l.unitPrice) || 0),
-    0
+  const draftTotalAmount = round2(
+    lines.reduce((acc, l) => {
+      const qty = Number(l.quantity) || 0;
+      const price = Number(l.unitPrice) || 0;
+      const disc = computeLineDiscount(
+        price,
+        qty,
+        l.discountType,
+        Number(l.discountValue) || 0
+      );
+      return acc + Math.max(0, qty * price - disc);
+    }, 0)
   );
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -132,7 +163,10 @@ export function PedidosView() {
       items: lines.map((l) => ({
         productId: l.productId,
         quantity: Number(l.quantity),
+        costPrice: Number(l.costPrice) || 0,
         unitPrice: Number(l.unitPrice),
+        discountType: l.discountType,
+        discountValue: Number(l.discountValue) || 0,
       })),
       saleType,
       paymentMethod: saleType === 'contado' ? paymentMethod : undefined,
@@ -152,7 +186,10 @@ export function PedidosView() {
       {
         productId: dataset.products[0]?.id || '',
         quantity: '20',
+        costPrice: String(dataset.products[0]?.costPrice ?? 0),
         unitPrice: String(dataset.products[0]?.salePrice ?? 0),
+        discountType: dataset.products[0]?.discountType === 'monto' ? 'monto' : 'porcentaje',
+        discountValue: String(dataset.products[0]?.discountValue ?? 0),
       },
     ]);
   };
@@ -393,21 +430,36 @@ export function PedidosView() {
           </div>
 
           <div className="space-y-2">
+            <div className="hidden md:grid md:grid-cols-12 gap-2 px-3 text-[11px] font-semibold text-slate-500">
+              <span className="md:col-span-3">Producto</span>
+              <span className="md:col-span-1 text-right">Cant.</span>
+              <span className="md:col-span-2 text-right">Precio de Costo</span>
+              <span className="md:col-span-2 text-right">Precio de Venta</span>
+              <span className="md:col-span-2 text-right">Descuento (%/{sym})</span>
+              <span className="md:col-span-2 text-right">Subtotal</span>
+            </div>
             {lines.map((line, idx) => {
               const prod = dataset.products.find((p) => p.id === line.productId);
               const qty = Number(line.quantity) || 0;
+              const price = Number(line.unitPrice) || 0;
+              const lineDisc = computeLineDiscount(
+                price,
+                qty,
+                line.discountType,
+                Number(line.discountValue) || 0
+              );
               const insufficient = prod ? qty > prod.stock : false;
-              const lineSub = qty * (Number(line.unitPrice) || 0);
+              const lineSub = round2(Math.max(0, qty * price - lineDisc));
               return (
                 <div
                   key={idx}
                   className="grid grid-cols-1 md:grid-cols-12 gap-2 items-center p-3 rounded-lg bg-slate-50 border border-slate-200"
                 >
-                  <div className="md:col-span-6">
+                  <div className="md:col-span-3">
                     <select
                       value={line.productId}
                       onChange={(e) => updateLine(idx, { productId: e.target.value })}
-                      className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                      className="w-full px-2.5 py-2 text-sm border border-slate-300 rounded-lg bg-white"
                     >
                       {dataset.products.map((p) => (
                         <option key={p.id} value={p.id}>
@@ -416,14 +468,15 @@ export function PedidosView() {
                       ))}
                     </select>
                   </div>
-                  <div className="md:col-span-2">
+                  <div className="md:col-span-1">
                     <input
                       type="number"
                       min="1"
                       value={line.quantity}
                       onChange={(e) => updateLine(idx, { quantity: e.target.value })}
                       placeholder="Cant."
-                      className={`w-full px-3 py-2 text-sm border rounded-lg font-mono tabular-nums ${
+                      aria-label="Cantidad"
+                      className={`w-full px-2 py-2 text-sm border rounded-lg font-mono tabular-nums text-right ${
                         insufficient ? 'border-red-500 bg-red-50 text-red-700' : 'border-slate-300 bg-white'
                       }`}
                       required
@@ -434,22 +487,65 @@ export function PedidosView() {
                       type="number"
                       min="0"
                       step="0.01"
+                      value={line.costPrice}
+                      onChange={(e) => updateLine(idx, { costPrice: e.target.value })}
+                      placeholder="Costo"
+                      aria-label="Precio de Costo"
+                      className="w-full px-2.5 py-2 text-sm border border-slate-300 rounded-lg bg-white font-mono tabular-nums text-right text-slate-700"
+                    />
+                  </div>
+                  <div className="md:col-span-2">
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
                       value={line.unitPrice}
                       onChange={(e) => updateLine(idx, { unitPrice: e.target.value })}
-                      placeholder="Precio Q"
-                      className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white font-mono tabular-nums"
+                      placeholder="Venta"
+                      aria-label="Precio de Venta"
+                      className="w-full px-2.5 py-2 text-sm border border-slate-300 rounded-lg bg-white font-mono tabular-nums text-right"
                       required
                     />
                   </div>
-                  <div className="md:col-span-2 flex items-center justify-between gap-2">
-                    <span className="font-mono text-sm font-semibold tabular-nums text-slate-900">
-                      {formatCurrency(lineSub, sym)}
-                    </span>
+                  <div className="md:col-span-2 flex items-center gap-1">
+                    <select
+                      value={line.discountType}
+                      onChange={(e) =>
+                        updateLine(idx, { discountType: e.target.value as DiscountType })
+                      }
+                      aria-label="Tipo de descuento"
+                      className="px-1.5 py-2 text-xs border border-slate-300 rounded-lg bg-white shrink-0"
+                    >
+                      <option value="porcentaje">%</option>
+                      <option value="monto">{sym}</option>
+                    </select>
+                    <input
+                      type="number"
+                      min="0"
+                      max={line.discountType === 'porcentaje' ? 100 : undefined}
+                      step="0.01"
+                      value={line.discountValue}
+                      onChange={(e) => updateLine(idx, { discountValue: e.target.value })}
+                      aria-label="Descuento"
+                      className="w-full px-2 py-2 text-sm border border-slate-300 rounded-lg bg-white font-mono tabular-nums text-right"
+                    />
+                  </div>
+                  <div className="md:col-span-2 flex items-center justify-end gap-2">
+                    <div className="text-right">
+                      <span className="font-mono text-sm font-semibold tabular-nums text-slate-900 block">
+                        {formatCurrency(lineSub, sym)}
+                      </span>
+                      {lineDisc > 0 && (
+                        <span className="text-[10px] font-mono text-blue-700 block">
+                          Desc. {formatDiscount(Number(line.discountValue) || 0, line.discountType, sym)}
+                        </span>
+                      )}
+                    </div>
                     {lines.length > 1 && (
                       <button
                         type="button"
                         onClick={() => removeLine(idx)}
-                        className="p-1 text-slate-400 hover:text-red-600"
+                        className="p-1 text-slate-400 hover:text-red-600 shrink-0"
                         title="Quitar línea"
                       >
                         <X className="w-4 h-4" />
@@ -793,21 +889,36 @@ export function PedidosView() {
                   <tr>
                     <th className="text-left px-3 py-2 font-semibold">SKU</th>
                     <th className="text-left px-3 py-2 font-semibold">Producto</th>
-                    <th className="text-right px-3 py-2 font-semibold">Cant.</th>
-                    <th className="text-right px-3 py-2 font-semibold">Precio</th>
-                    <th className="text-right px-3 py-2 font-semibold">Subtotal</th>
+                    <th className="text-right px-2.5 py-2 font-semibold">Cant.</th>
+                    <th className="text-right px-2.5 py-2 font-semibold whitespace-nowrap">P. Costo</th>
+                    <th className="text-right px-2.5 py-2 font-semibold whitespace-nowrap">P. Venta</th>
+                    <th className="text-right px-2.5 py-2 font-semibold">Descuento</th>
+                    <th className="text-right px-2.5 py-2 font-semibold">Subtotal</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {printOrder.items.map((item, i) => (
                     <tr key={i}>
-                      <td className="px-3 py-2 font-mono text-xs text-slate-600">{item.sku}</td>
-                      <td className="px-3 py-2 text-slate-900">{item.productName}</td>
-                      <td className="px-3 py-2 text-right font-mono tabular-nums">{item.quantity}</td>
-                      <td className="px-3 py-2 text-right font-mono tabular-nums">
+                      <td className="px-2.5 py-2 font-mono text-xs text-slate-600">{item.sku}</td>
+                      <td className="px-2.5 py-2 text-slate-900">{item.productName}</td>
+                      <td className="px-2.5 py-2 text-right font-mono tabular-nums">{item.quantity}</td>
+                      <td className="px-2.5 py-2 text-right font-mono tabular-nums text-slate-600 whitespace-nowrap">
+                        {formatCurrency(
+                          item.costPrice ??
+                            dataset.products.find((p) => p.id === item.productId)?.costPrice ??
+                            0,
+                          sym
+                        )}
+                      </td>
+                      <td className="px-2.5 py-2 text-right font-mono tabular-nums whitespace-nowrap">
                         {formatCurrency(item.unitPrice, sym)}
                       </td>
-                      <td className="px-3 py-2 text-right font-mono tabular-nums font-semibold">
+                      <td className="px-2.5 py-2 text-right font-mono tabular-nums text-xs text-blue-700">
+                        {(item.discountValue || 0) > 0
+                          ? formatDiscount(item.discountValue, item.discountType, sym)
+                          : '—'}
+                      </td>
+                      <td className="px-2.5 py-2 text-right font-mono tabular-nums font-semibold">
                         {formatCurrency(item.subtotal, sym)}
                       </td>
                     </tr>
@@ -912,7 +1023,19 @@ export function PedidosView() {
                         <td className="px-3 py-2">
                           <div className="font-semibold text-slate-900">{o.customerName}</div>
                           <div className="text-slate-500">
-                            {o.items.map((i) => `${i.quantity}× ${i.productName}`).join(' · ')}
+                            {o.items
+                              .map((i) => {
+                                const cost =
+                                  i.costPrice ??
+                                  dataset.products.find((p) => p.id === i.productId)?.costPrice ??
+                                  0;
+                                const disc =
+                                  (i.discountValue || 0) > 0
+                                    ? ` · Desc: ${formatDiscount(i.discountValue, i.discountType, sym)}`
+                                    : '';
+                                return `${i.quantity}× ${i.productName} (Costo: ${formatCurrency(cost, sym)} · Venta: ${formatCurrency(i.unitPrice, sym)}${disc})`;
+                              })
+                              .join(' | ')}
                           </div>
                         </td>
                         <td className="px-3 py-2 text-right font-mono tabular-nums">

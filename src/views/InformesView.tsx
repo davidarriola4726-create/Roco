@@ -18,7 +18,14 @@ import {
 } from 'recharts';
 import { useRoco } from '../context/RocoContext';
 import { PrintHeader } from '../components/PrintHeader';
-import { exportToCsv, formatCurrency, formatNumber, getWeekBounds } from '../utils/format';
+import { DiscountType } from '../types/roco';
+import {
+  exportToCsv,
+  formatCurrency,
+  formatDiscount,
+  formatNumber,
+  getWeekBounds,
+} from '../utils/format';
 
 export function InformesView() {
   const { dataset } = useRoco();
@@ -37,7 +44,18 @@ export function InformesView() {
 
     const byProd = new Map<
       string,
-      { id: string; sku: string; name: string; category: string; units: number; revenue: number }
+      {
+        id: string;
+        sku: string;
+        name: string;
+        category: string;
+        costPrice: number;
+        unitPrice: number;
+        discountType: DiscountType;
+        discountValue: number;
+        units: number;
+        revenue: number;
+      }
     >();
 
     for (const p of dataset.products) {
@@ -46,6 +64,10 @@ export function InformesView() {
         sku: p.sku,
         name: p.name,
         category: p.category,
+        costPrice: p.costPrice,
+        unitPrice: p.salePrice,
+        discountType: p.discountType === 'monto' ? 'monto' : 'porcentaje',
+        discountValue: p.discountValue || 0,
         units: 0,
         revenue: 0,
       });
@@ -58,6 +80,10 @@ export function InformesView() {
           sku: item.sku,
           name: item.productName,
           category: 'Otros',
+          costPrice: item.costPrice ?? 0,
+          unitPrice: item.unitPrice,
+          discountType: item.discountType === 'monto' ? 'monto' : 'porcentaje',
+          discountValue: item.discountValue || 0,
           units: 0,
           revenue: 0,
         };
@@ -111,12 +137,26 @@ export function InformesView() {
   const handleExportCsv = () => {
     exportToCsv(
       `informe_semanal_roco_${scope === 'todo' ? 'acumulado' : week.start}`,
-      ['Posición', 'SKU', 'Producto', 'Categoría', 'Unidades Vendidas', 'Ingresos', '% del Total'],
+      [
+        'Posición',
+        'SKU',
+        'Producto',
+        'Categoría',
+        'Precio de Costo',
+        'Precio de Venta',
+        'Descuento',
+        'Unidades Vendidas',
+        'Ingresos',
+        '% del Total',
+      ],
       report.ranking.map((r, i) => [
         i + 1,
         r.sku,
         r.name,
         r.category,
+        r.costPrice.toFixed(2),
+        r.unitPrice.toFixed(2),
+        r.discountValue > 0 ? formatDiscount(r.discountValue, r.discountType, sym) : '0%',
         r.units,
         r.revenue.toFixed(2),
         report.totalUnits > 0 ? ((r.units / report.totalUnits) * 100).toFixed(1) + '%' : '0%',
@@ -352,6 +392,9 @@ export function InformesView() {
                 <th className="text-left font-semibold px-4 py-3">SKU</th>
                 <th className="text-left font-semibold px-4 py-3">Producto</th>
                 <th className="text-left font-semibold px-4 py-3">Categoría</th>
+                <th className="text-right font-semibold px-4 py-3 whitespace-nowrap">Precio de Costo</th>
+                <th className="text-right font-semibold px-4 py-3 whitespace-nowrap">Precio de Venta</th>
+                <th className="text-right font-semibold px-4 py-3 whitespace-nowrap">Descuento</th>
                 <th className="text-right font-semibold px-4 py-3">Unidades</th>
                 <th className="text-right font-semibold px-4 py-3">Ingresos</th>
                 <th className="text-right font-semibold px-5 py-3">Participación</th>
@@ -380,6 +423,21 @@ export function InformesView() {
                       )}
                     </td>
                     <td className="px-4 py-3 text-slate-600">{item.category}</td>
+                    <td className="px-4 py-3 text-right font-mono tabular-nums text-slate-700 whitespace-nowrap">
+                      {formatCurrency(item.costPrice, sym)}
+                    </td>
+                    <td className="px-4 py-3 text-right font-mono tabular-nums text-slate-900 whitespace-nowrap">
+                      {formatCurrency(item.unitPrice, sym)}
+                    </td>
+                    <td className="px-4 py-3 text-right font-mono tabular-nums whitespace-nowrap">
+                      <span
+                        className={
+                          item.discountValue > 0 ? 'text-blue-700 font-semibold' : 'text-slate-500'
+                        }
+                      >
+                        {formatDiscount(item.discountValue, item.discountType, sym)}
+                      </span>
+                    </td>
                     <td className="px-4 py-3 text-right font-mono tabular-nums font-semibold text-slate-900">
                       {formatNumber(item.units)}
                     </td>

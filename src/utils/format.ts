@@ -1,4 +1,4 @@
-import { CreditAccount, CreditStatus } from '../types/roco';
+import { CreditAccount, CreditStatus, DiscountType } from '../types/roco';
 
 export function todayISO(): string {
   const d = new Date();
@@ -135,3 +135,45 @@ export function getWeekBounds(offsetWeeks = 0): { start: string; end: string; la
     label: `${formatDateES(start)} – ${formatDateES(end)}`,
   };
 }
+
+export function computeLineDiscount(
+  unitPrice: number,
+  quantity: number,
+  discountType?: DiscountType,
+  discountValue?: number
+): number {
+  const price = Math.max(0, Number(unitPrice) || 0);
+  const qty = Math.max(0, Number(quantity) || 0);
+  const val = Math.max(0, Number(discountValue) || 0);
+  if (val <= 0 || price <= 0 || qty <= 0) return 0;
+  const gross = price * qty;
+  if (discountType === 'monto') {
+    return round2(Math.min(gross, val * qty));
+  }
+  const pct = Math.min(100, val);
+  return round2(gross * (pct / 100));
+}
+
+export function computeEffectiveUnitPrice(
+  unitPrice: number,
+  discountType?: DiscountType,
+  discountValue?: number
+): number {
+  const price = Math.max(0, Number(unitPrice) || 0);
+  const disc = computeLineDiscount(price, 1, discountType, discountValue);
+  return round2(Math.max(0, price - disc));
+}
+
+export function formatDiscount(
+  discountValue?: number,
+  discountType: DiscountType = 'porcentaje',
+  symbol = 'Q'
+): string {
+  const val = Number(discountValue) || 0;
+  if (val <= 0) return '—';
+  if (discountType === 'monto') {
+    return formatCurrency(val, symbol);
+  }
+  return `${val % 1 === 0 ? val.toFixed(0) : val.toFixed(2).replace(/\.?0+$/, '')}%`;
+}
+

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  Check,
   Download,
   Pencil,
   Plus,
@@ -12,8 +13,14 @@ import {
 import { useRoco } from '../context/RocoContext';
 import { useConfirm } from '../components/ConfirmModal';
 import { PrintHeader } from '../components/PrintHeader';
-import { Product } from '../types/roco';
-import { exportToCsv, formatCurrency, formatNumber } from '../utils/format';
+import { DiscountType, Product } from '../types/roco';
+import {
+  computeEffectiveUnitPrice,
+  exportToCsv,
+  formatCurrency,
+  formatDiscount,
+  formatNumber,
+} from '../utils/format';
 
 export function InventarioView() {
   const { dataset, isAdmin, addProduct, updateProduct, deleteProduct } = useRoco();
@@ -35,8 +42,66 @@ export function InventarioView() {
     minStock: String(dataset.settings.globalMinStockAlert || 500),
     costPrice: '0',
     salePrice: '0',
+    discountType: 'porcentaje' as DiscountType,
+    discountValue: '0',
   });
   const [formError, setFormError] = useState('');
+
+  // Inline quick-edit state for Precio de Costo, Precio de Venta, and Descuento directly in the table
+  const [inlineEdit, setInlineEdit] = useState<{
+    productId: string;
+    field: 'cost' | 'price' | 'discount';
+    value: string;
+    discountType: DiscountType;
+  } | null>(null);
+
+  const startInlineCost = (p: Product) => {
+    if (!isAdmin) return;
+    setInlineEdit({
+      productId: p.id,
+      field: 'cost',
+      value: String(p.costPrice),
+      discountType: p.discountType === 'monto' ? 'monto' : 'porcentaje',
+    });
+  };
+
+  const startInlinePrice = (p: Product) => {
+    if (!isAdmin) return;
+    setInlineEdit({
+      productId: p.id,
+      field: 'price',
+      value: String(p.salePrice),
+      discountType: p.discountType === 'monto' ? 'monto' : 'porcentaje',
+    });
+  };
+
+  const startInlineDiscount = (p: Product) => {
+    if (!isAdmin) return;
+    setInlineEdit({
+      productId: p.id,
+      field: 'discount',
+      value: String(p.discountValue ?? 0),
+      discountType: p.discountType === 'monto' ? 'monto' : 'porcentaje',
+    });
+  };
+
+  const saveInlineEdit = () => {
+    if (!inlineEdit) return;
+    const numeric = Math.max(0, Number(inlineEdit.value) || 0);
+    if (inlineEdit.field === 'cost') {
+      updateProduct(inlineEdit.productId, { costPrice: numeric });
+    } else if (inlineEdit.field === 'price') {
+      updateProduct(inlineEdit.productId, { salePrice: numeric });
+    } else {
+      const clamped =
+        inlineEdit.discountType === 'porcentaje' ? Math.min(100, numeric) : numeric;
+      updateProduct(inlineEdit.productId, {
+        discountType: inlineEdit.discountType,
+        discountValue: clamped,
+      });
+    }
+    setInlineEdit(null);
+  };
 
   // Compute total entries and total exits per product for live transparency
   const movementsMap = useMemo(() => {
@@ -93,6 +158,8 @@ export function InventarioView() {
       minStock: String(dataset.settings.globalMinStockAlert || 500),
       costPrice: '0',
       salePrice: '0',
+      discountType: 'porcentaje',
+      discountValue: '0',
     });
     setFormError('');
     setModalOpen(true);
@@ -109,6 +176,8 @@ export function InventarioView() {
       minStock: String(p.minStock),
       costPrice: String(p.costPrice),
       salePrice: String(p.salePrice),
+      discountType: p.discountType === 'monto' ? 'monto' : 'porcentaje',
+      discountValue: String(p.discountValue ?? 0),
     });
     setFormError('');
     setModalOpen(true);
@@ -125,6 +194,8 @@ export function InventarioView() {
       minStock: Number(form.minStock),
       costPrice: Number(form.costPrice),
       salePrice: Number(form.salePrice),
+      discountType: form.discountType,
+      discountValue: Number(form.discountValue) || 0,
     };
     const res = editing ? updateProduct(editing.id, payload) : addProduct(payload);
     if (!res.ok) {
@@ -137,10 +208,28 @@ export function InventarioView() {
   const handleExport = () => {
     exportToCsv(
       'sistema_roco_inventario',
-      ['SKU', 'Producto', 'Categoría', 'Unidad', 'Ingresos', 'Salidas', 'Existencia', 'Mínimo', 'Costo Unit.', 'Precio Venta', 'Valor Total', 'Estado'],
+      [
+        'SKU',
+        'Producto',
+        'Categoría',
+        'Unidad',
+        'Ingresos',
+        'Salidas',
+        'Existencia',
+        'Mínimo',
+        'Precio de Costo',
+        'Precio de Venta',
+        'Descuento',
+        'Precio Neto Unit.',
+        'Valor Total',
+        'Estado',
+      ],
       filtered.map((p) => {
         const mv = movementsMap.get(p.id) || { entries: 0, exits: 0 };
         const isLow = p.stock <= p.minStock;
+        const discType: DiscountType = p.discountType === 'monto' ? 'monto' : 'porcentaje';
+        const discVal = p.discountValue || 0;
+        const netUnit = computeEffectiveUnitPrice(p.salePrice, discType, discVal);
         return [
           p.sku,
           p.name,
@@ -152,7 +241,9 @@ export function InventarioView() {
           p.minStock,
           p.costPrice.toFixed(2),
           p.salePrice.toFixed(2),
-          (p.stock * p.salePrice).toFixed(2),
+          discVal > 0 ? formatDiscount(discVal, discType, sym) : '0%',
+          netUnit.toFixed(2),
+          (p.stock * netUnit).toFixed(2),
           isLow ? 'BAJO MÍNIMO' : 'Óptimo',
         ];
       })
@@ -160,7 +251,11 @@ export function InventarioView() {
   };
 
   const totalUnitsFiltered = filtered.reduce((acc, p) => acc + p.stock, 0);
-  const totalValueFiltered = filtered.reduce((acc, p) => acc + p.stock * p.salePrice, 0);
+  const totalValueFiltered = filtered.reduce(
+    (acc, p) =>
+      acc + p.stock * computeEffectiveUnitPrice(p.salePrice, p.discountType, p.discountValue),
+    0
+  );
   const lowCount = filtered.filter((p) => p.stock <= p.minStock).length;
 
   return (
@@ -291,7 +386,9 @@ export function InventarioView() {
                 <th className="text-right font-semibold px-4 py-3">Ingresos (+)</th>
                 <th className="text-right font-semibold px-4 py-3">Salidas (−)</th>
                 <th className="text-right font-semibold px-4 py-3">Stock actual</th>
-                <th className="text-right font-semibold px-4 py-3">P. Venta</th>
+                <th className="text-right font-semibold px-4 py-3 whitespace-nowrap">Precio de Costo</th>
+                <th className="text-right font-semibold px-4 py-3 whitespace-nowrap">Precio de Venta</th>
+                <th className="text-right font-semibold px-4 py-3 whitespace-nowrap">Descuento</th>
                 <th className="text-left font-semibold px-4 py-3">Estado</th>
                 {isAdmin && <th className="no-print text-right font-semibold px-5 py-3">Acciones</th>}
               </tr>
@@ -299,7 +396,7 @@ export function InventarioView() {
             <tbody className="divide-y divide-slate-100">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={isAdmin ? 9 : 8} className="px-5 py-10 text-center text-slate-500">
+                  <td colSpan={isAdmin ? 11 : 10} className="px-5 py-10 text-center text-slate-500">
                     No se encontraron productos con los filtros seleccionados.
                   </td>
                 </tr>
@@ -337,8 +434,183 @@ export function InventarioView() {
                       >
                         {formatNumber(p.stock)}
                       </td>
-                      <td className="px-4 py-3 text-right font-mono tabular-nums text-slate-900">
-                        {formatCurrency(p.salePrice, sym)}
+                      <td className="px-4 py-3 text-right font-mono tabular-nums text-slate-700 whitespace-nowrap">
+                        {isAdmin &&
+                        inlineEdit?.productId === p.id &&
+                        inlineEdit.field === 'cost' ? (
+                          <div className="no-print inline-flex items-center justify-end gap-1">
+                            <span className="text-xs text-slate-500">{sym}</span>
+                            <input
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              autoFocus
+                              value={inlineEdit.value}
+                              onChange={(e) =>
+                                setInlineEdit({ ...inlineEdit, value: e.target.value })
+                              }
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') saveInlineEdit();
+                                if (e.key === 'Escape') setInlineEdit(null);
+                              }}
+                              className="w-20 px-2 py-1 text-right text-xs border border-blue-500 rounded-md bg-white font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                            />
+                            <button
+                              type="button"
+                              onClick={saveInlineEdit}
+                              title="Guardar precio de costo"
+                              className="p-1 text-emerald-700 hover:bg-emerald-50 rounded"
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setInlineEdit(null)}
+                              title="Cancelar"
+                              className="p-1 text-slate-400 hover:bg-slate-100 rounded"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ) : isAdmin ? (
+                          <button
+                            type="button"
+                            onClick={() => startInlineCost(p)}
+                            title="Clic para editar Precio de Costo"
+                            className="font-mono tabular-nums text-slate-700 border-b border-dashed border-slate-300 hover:border-blue-600 hover:text-blue-700 transition-colors cursor-pointer"
+                          >
+                            {formatCurrency(p.costPrice, sym)}
+                          </button>
+                        ) : (
+                          formatCurrency(p.costPrice, sym)
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-right font-mono tabular-nums text-slate-900 whitespace-nowrap">
+                        {isAdmin &&
+                        inlineEdit?.productId === p.id &&
+                        inlineEdit.field === 'price' ? (
+                          <div className="no-print inline-flex items-center justify-end gap-1">
+                            <span className="text-xs text-slate-500">{sym}</span>
+                            <input
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              autoFocus
+                              value={inlineEdit.value}
+                              onChange={(e) =>
+                                setInlineEdit({ ...inlineEdit, value: e.target.value })
+                              }
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') saveInlineEdit();
+                                if (e.key === 'Escape') setInlineEdit(null);
+                              }}
+                              className="w-20 px-2 py-1 text-right text-xs border border-blue-500 rounded-md bg-white font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                            />
+                            <button
+                              type="button"
+                              onClick={saveInlineEdit}
+                              title="Guardar precio de venta"
+                              className="p-1 text-emerald-700 hover:bg-emerald-50 rounded"
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setInlineEdit(null)}
+                              title="Cancelar"
+                              className="p-1 text-slate-400 hover:bg-slate-100 rounded"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ) : isAdmin ? (
+                          <button
+                            type="button"
+                            onClick={() => startInlinePrice(p)}
+                            title="Clic para editar Precio de Venta"
+                            className="font-mono tabular-nums text-slate-900 border-b border-dashed border-slate-300 hover:border-blue-600 hover:text-blue-700 transition-colors cursor-pointer"
+                          >
+                            {formatCurrency(p.salePrice, sym)}
+                          </button>
+                        ) : (
+                          formatCurrency(p.salePrice, sym)
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-right font-mono tabular-nums whitespace-nowrap">
+                        {isAdmin &&
+                        inlineEdit?.productId === p.id &&
+                        inlineEdit.field === 'discount' ? (
+                          <div className="no-print inline-flex items-center justify-end gap-1">
+                            <select
+                              value={inlineEdit.discountType}
+                              onChange={(e) =>
+                                setInlineEdit({
+                                  ...inlineEdit,
+                                  discountType: e.target.value as DiscountType,
+                                })
+                              }
+                              aria-label="Tipo de descuento"
+                              className="px-1.5 py-1 text-xs border border-blue-500 rounded-md bg-white text-slate-800"
+                            >
+                              <option value="porcentaje">%</option>
+                              <option value="monto">{sym}</option>
+                            </select>
+                            <input
+                              type="number"
+                              min="0"
+                              max={inlineEdit.discountType === 'porcentaje' ? 100 : undefined}
+                              step="0.01"
+                              autoFocus
+                              value={inlineEdit.value}
+                              onChange={(e) =>
+                                setInlineEdit({ ...inlineEdit, value: e.target.value })
+                              }
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') saveInlineEdit();
+                                if (e.key === 'Escape') setInlineEdit(null);
+                              }}
+                              className="w-16 px-2 py-1 text-right text-xs border border-blue-500 rounded-md bg-white font-mono tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                            />
+                            <button
+                              type="button"
+                              onClick={saveInlineEdit}
+                              title="Guardar descuento"
+                              className="p-1 text-emerald-700 hover:bg-emerald-50 rounded"
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setInlineEdit(null)}
+                              title="Cancelar"
+                              className="p-1 text-slate-400 hover:bg-slate-100 rounded"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ) : isAdmin ? (
+                          <button
+                            type="button"
+                            onClick={() => startInlineDiscount(p)}
+                            title="Clic para editar Descuento (% o monto)"
+                            className={`font-mono tabular-nums border-b border-dashed transition-colors cursor-pointer ${
+                              (p.discountValue || 0) > 0
+                                ? 'text-blue-700 font-semibold border-blue-300 hover:border-blue-600'
+                                : 'text-slate-500 border-slate-300 hover:border-blue-600 hover:text-blue-700'
+                            }`}
+                          >
+                            {formatDiscount(p.discountValue, p.discountType, sym)}
+                          </button>
+                        ) : (
+                          <span className={(p.discountValue || 0) > 0 ? 'text-blue-700 font-semibold' : 'text-slate-500'}>
+                            {formatDiscount(p.discountValue, p.discountType, sym)}
+                          </span>
+                        )}
+                        {(p.discountValue || 0) > 0 && !(inlineEdit?.productId === p.id && inlineEdit.field === 'discount') && (
+                          <span className="block text-[10px] font-sans text-slate-500">
+                            Neto: {formatCurrency(computeEffectiveUnitPrice(p.salePrice, p.discountType, p.discountValue), sym)}
+                          </span>
+                        )}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
                         {isLow ? (
@@ -481,7 +753,9 @@ export function InventarioView() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Costo ({sym})</label>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Precio de Costo ({sym})
+                  </label>
                   <input
                     type="number"
                     min="0"
@@ -493,7 +767,9 @@ export function InventarioView() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Venta ({sym})</label>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Precio de Venta ({sym})
+                  </label>
                   <input
                     type="number"
                     min="0"
@@ -503,6 +779,51 @@ export function InventarioView() {
                     className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono tabular-nums"
                     required
                   />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 bg-slate-50 border border-slate-200 rounded-lg">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Tipo de descuento
+                  </label>
+                  <select
+                    value={form.discountType}
+                    onChange={(e) =>
+                      setForm({ ...form, discountType: e.target.value as DiscountType })
+                    }
+                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                  >
+                    <option value="porcentaje">Porcentaje (%)</option>
+                    <option value="monto">Monto ({sym} / u.)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Descuento ({form.discountType === 'porcentaje' ? '%' : sym})
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    max={form.discountType === 'porcentaje' ? 100 : undefined}
+                    step="0.01"
+                    value={form.discountValue}
+                    onChange={(e) => setForm({ ...form, discountValue: e.target.value })}
+                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white font-mono tabular-nums"
+                  />
+                </div>
+                <div className="flex flex-col justify-end">
+                  <span className="text-[11px] text-slate-500">Precio neto / unidad</span>
+                  <span className="text-sm font-bold font-mono tabular-nums text-slate-900 py-2">
+                    {formatCurrency(
+                      computeEffectiveUnitPrice(
+                        Number(form.salePrice) || 0,
+                        form.discountType,
+                        Number(form.discountValue) || 0
+                      ),
+                      sym
+                    )}
+                  </span>
                 </div>
               </div>
 

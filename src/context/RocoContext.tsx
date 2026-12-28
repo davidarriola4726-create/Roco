@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import {
   AuthSession,
   CreditAccount,
+  DiscountType,
   InventoryEntry,
   Invoice,
   InvoiceStatus,
@@ -18,6 +19,7 @@ import { authenticateUser, loadStoredSession, saveStoredSession } from '../servi
 import { playLowStockAlertSound, playSuccessChime } from '../utils/audioAlert';
 import {
   computeCreditStatus,
+  computeLineDiscount,
   daysFromNowISO,
   formatCorrelative,
   makeId,
@@ -50,7 +52,14 @@ export interface AddOrderInput {
   vendorName: string;
   customerName: string;
   date: string;
-  items: { productId: string; quantity: number; unitPrice: number }[];
+  items: {
+    productId: string;
+    quantity: number;
+    costPrice?: number;
+    unitPrice: number;
+    discountType?: DiscountType;
+    discountValue?: number;
+  }[];
   saleType: 'contado' | 'credito';
   paymentMethod?: PaymentMethod;
   generateInvoice?: boolean;
@@ -67,7 +76,16 @@ export interface AddInvoiceInput {
   customerTaxId: string;
   customerPhone: string;
   customerAddress: string;
-  items: { productId: string; sku: string; description: string; quantity: number; unitPrice: number }[];
+  items: {
+    productId: string;
+    sku: string;
+    description: string;
+    quantity: number;
+    costPrice?: number;
+    unitPrice: number;
+    discountType?: DiscountType;
+    discountValue?: number;
+  }[];
   taxRate: number;
   discount: number;
   saleType: 'contado' | 'credito';
@@ -303,6 +321,11 @@ export function RocoProvider({ children }: { children: React.ReactNode }) {
         minStock: Math.max(0, Math.floor(Number(input.minStock) || dataset.settings.globalMinStockAlert || 500)),
         costPrice: round2(Math.max(0, Number(input.costPrice) || 0)),
         salePrice: round2(Math.max(0, Number(input.salePrice) || 0)),
+        discountType: input.discountType === 'monto' ? 'monto' : 'porcentaje',
+        discountValue:
+          input.discountType === 'monto'
+            ? round2(Math.max(0, Number(input.discountValue) || 0))
+            : round2(Math.min(100, Math.max(0, Number(input.discountValue) || 0))),
         updatedAt: now,
       };
       setDataset((prev) => ({
@@ -337,6 +360,25 @@ export function RocoProvider({ children }: { children: React.ReactNode }) {
             minStock: patch.minStock !== undefined ? Math.max(0, Math.floor(Number(patch.minStock))) : p.minStock,
             costPrice: patch.costPrice !== undefined ? round2(Math.max(0, Number(patch.costPrice))) : p.costPrice,
             salePrice: patch.salePrice !== undefined ? round2(Math.max(0, Number(patch.salePrice))) : p.salePrice,
+            discountType:
+              patch.discountType !== undefined
+                ? patch.discountType === 'monto'
+                  ? 'monto'
+                  : 'porcentaje'
+                : p.discountType || 'porcentaje',
+            discountValue: (() => {
+              const nextType =
+                patch.discountType !== undefined
+                  ? patch.discountType
+                  : p.discountType || 'porcentaje';
+              const rawVal =
+                patch.discountValue !== undefined
+                  ? Number(patch.discountValue) || 0
+                  : Number(p.discountValue) || 0;
+              return nextType === 'monto'
+                ? round2(Math.max(0, rawVal))
+                : round2(Math.min(100, Math.max(0, rawVal)));
+            })(),
             updatedAt: now,
           };
           if (next.stock <= next.minStock && p.stock > p.minStock) {
@@ -548,14 +590,36 @@ export function RocoProvider({ children }: { children: React.ReactNode }) {
       const orderItems = input.items.map((line) => {
         const p = dataset.products.find((prod) => prod.id === line.productId)!;
         const qty = Math.floor(Number(line.quantity));
+        const costPrice = round2(
+          line.costPrice !== undefined ? Math.max(0, Number(line.costPrice) || 0) : p.costPrice
+        );
         const price = round2(Number(line.unitPrice) || p.salePrice);
+        const discountType: DiscountType =
+          line.discountType !== undefined
+            ? line.discountType === 'monto'
+              ? 'monto'
+              : 'porcentaje'
+            : p.discountType === 'monto'
+              ? 'monto'
+              : 'porcentaje';
+        const rawDiscVal =
+          line.discountValue !== undefined
+            ? Math.max(0, Number(line.discountValue) || 0)
+            : Math.max(0, Number(p.discountValue) || 0);
+        const discountValue =
+          discountType === 'monto' ? round2(rawDiscVal) : round2(Math.min(100, rawDiscVal));
+        const discountAmount = computeLineDiscount(price, qty, discountType, discountValue);
         return {
           productId: p.id,
           productName: p.name,
           sku: p.sku,
           quantity: qty,
+          costPrice,
           unitPrice: price,
-          subtotal: round2(qty * price),
+          discountType,
+          discountValue,
+          discountAmount,
+          subtotal: round2(qty * price - discountAmount),
         };
       });
 
@@ -585,7 +649,11 @@ export function RocoProvider({ children }: { children: React.ReactNode }) {
             sku: oi.sku,
             description: oi.productName,
             quantity: oi.quantity,
+            costPrice: oi.costPrice,
             unitPrice: oi.unitPrice,
+            discountType: oi.discountType,
+            discountValue: oi.discountValue,
+            discountAmount: oi.discountAmount,
             subtotal: oi.subtotal,
           })),
           subtotal: totalAmount,
@@ -955,15 +1023,31 @@ export function RocoProvider({ children }: { children: React.ReactNode }) {
       const now = new Date().toISOString();
 
       const items = input.items.map((line) => {
+        const matchedProd = dataset.products.find((prod) => prod.id === line.productId);
         const qty = Math.max(1, Math.floor(Number(line.quantity) || 1));
+        const costPrice = round2(
+          line.costPrice !== undefined
+            ? Math.max(0, Number(line.costPrice) || 0)
+            : matchedProd?.costPrice ?? 0
+        );
         const price = round2(Math.max(0, Number(line.unitPrice) || 0));
+        const discountType: DiscountType = line.discountType === 'monto' ? 'monto' : 'porcentaje';
+        const discountValue =
+          discountType === 'monto'
+            ? round2(Math.max(0, Number(line.discountValue) || 0))
+            : round2(Math.min(100, Math.max(0, Number(line.discountValue) || 0)));
+        const discountAmount = computeLineDiscount(price, qty, discountType, discountValue);
         return {
           productId: line.productId,
           sku: line.sku,
           description: line.description.trim() || 'Producto',
           quantity: qty,
+          costPrice,
           unitPrice: price,
-          subtotal: round2(qty * price),
+          discountType,
+          discountValue,
+          discountAmount,
+          subtotal: round2(qty * price - discountAmount),
         };
       });
 

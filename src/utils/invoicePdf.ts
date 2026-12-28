@@ -1,7 +1,7 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { Invoice, SystemSettings } from '../types/roco';
-import { formatCurrency, formatDateES } from './format';
+import { formatCurrency, formatDateES, formatDiscount } from './format';
 
 export function downloadInvoicePdf(invoice: Invoice, settings: SystemSettings): void {
   const doc = new jsPDF({ unit: 'pt', format: 'letter' });
@@ -65,22 +65,31 @@ export function downloadInvoicePdf(invoice: Invoice, settings: SystemSettings): 
   );
 
   // Items table
-  const tableRows = invoice.items.map((item) => [
-    item.sku || '—',
-    item.description,
-    String(item.quantity),
-    formatCurrency(item.unitPrice, sym),
-    formatCurrency(item.subtotal, sym),
-  ]);
+  const lineDiscountSum = invoice.items.reduce((acc, it) => acc + (it.discountAmount || 0), 0);
+  const tableRows = invoice.items.map((item) => {
+    const discLabel =
+      (item.discountValue || 0) > 0
+        ? formatDiscount(item.discountValue, item.discountType, sym)
+        : '—';
+    return [
+      item.sku || '—',
+      item.description,
+      String(item.quantity),
+      formatCurrency(item.costPrice ?? 0, sym),
+      formatCurrency(item.unitPrice, sym),
+      discLabel,
+      formatCurrency(item.subtotal, sym),
+    ];
+  });
 
   autoTable(doc, {
     startY: 215,
-    head: [['Código', 'Producto / Descripción', 'Cantidad', 'Precio Unit.', 'Subtotal']],
+    head: [['Código', 'Descripción', 'Cant.', 'P. Costo', 'P. Venta', 'Descuento', 'Subtotal']],
     body: tableRows,
     theme: 'grid',
     styles: {
-      fontSize: 9.5,
-      cellPadding: 8,
+      fontSize: 8.5,
+      cellPadding: 6,
       textColor: [15, 23, 42],
       lineColor: [226, 232, 240],
       lineWidth: 0.7,
@@ -91,10 +100,12 @@ export function downloadInvoicePdf(invoice: Invoice, settings: SystemSettings): 
       fontStyle: 'bold',
     },
     columnStyles: {
-      0: { cellWidth: 72 },
-      2: { halign: 'right', cellWidth: 68 },
-      3: { halign: 'right', cellWidth: 88 },
-      4: { halign: 'right', cellWidth: 92 },
+      0: { cellWidth: 54 },
+      2: { halign: 'right', cellWidth: 38 },
+      3: { halign: 'right', cellWidth: 66 },
+      4: { halign: 'right', cellWidth: 66 },
+      5: { halign: 'right', cellWidth: 58 },
+      6: { halign: 'right', cellWidth: 74 },
     },
     margin: { left: 42, right: 42 },
   });
@@ -107,6 +118,14 @@ export function downloadInvoicePdf(invoice: Invoice, settings: SystemSettings): 
   let y = finalY + 26;
 
   doc.setFontSize(10);
+  if (lineDiscountSum > 0) {
+    doc.setTextColor(71, 85, 105);
+    doc.text('Desc. en productos:', totalsX, y);
+    doc.setTextColor(15, 23, 42);
+    doc.text(`- ${formatCurrency(lineDiscountSum, sym)}`, pageWidth - 42, y, { align: 'right' });
+    y += 18;
+  }
+
   doc.setTextColor(71, 85, 105);
   doc.text('Subtotal:', totalsX, y);
   doc.setTextColor(15, 23, 42);

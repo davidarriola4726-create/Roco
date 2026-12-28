@@ -109,10 +109,18 @@ function normalizeDataset(parsed: Partial<RocoDataset>): RocoDataset {
   const adminPin =
     !storedAdminPin || storedAdminPin === '1234' ? 'ROCO 2026' : storedAdminPin;
 
+  const products = Array.isArray(parsed.products)
+    ? parsed.products.map((p) => ({
+        ...p,
+        discountType: p.discountType === 'monto' ? ('monto' as const) : ('porcentaje' as const),
+        discountValue: Math.max(0, Number(p.discountValue) || 0),
+      }))
+    : [];
+
   return {
     version: 2,
     updatedAt: parsed.updatedAt || new Date().toISOString(),
-    products: Array.isArray(parsed.products) ? parsed.products : [],
+    products,
     entries: Array.isArray(parsed.entries) ? parsed.entries : [],
     orders,
     credits: Array.isArray(parsed.credits) ? parsed.credits : [],

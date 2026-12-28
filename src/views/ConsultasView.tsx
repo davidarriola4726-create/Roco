@@ -3,7 +3,14 @@ import { Printer, RotateCcw, Search } from 'lucide-react';
 import { useRoco } from '../context/RocoContext';
 import { PrintHeader } from '../components/PrintHeader';
 import { CreditStatus } from '../types/roco';
-import { formatCurrency, formatDateES, formatNumber, getCreditStatusLabel } from '../utils/format';
+import {
+  formatCurrency,
+  formatDateES,
+  formatDiscount,
+  formatNumber,
+  getCreditStatusLabel,
+  round2,
+} from '../utils/format';
 
 type ResultTab = 'pedidos' | 'facturas' | 'creditos' | 'ingresos';
 
@@ -279,7 +286,19 @@ export function ConsultasView() {
                       <td className="px-4 py-3">
                         <p className="font-semibold text-slate-900">{o.customerName}</p>
                         <p className="text-xs text-slate-500">
-                          {o.items.map((i) => `${i.quantity}× ${i.productName}`).join(' · ')}
+                          {o.items
+                            .map((i) => {
+                              const cost =
+                                i.costPrice ??
+                                dataset.products.find((p) => p.id === i.productId)?.costPrice ??
+                                0;
+                              const disc =
+                                (i.discountValue || 0) > 0
+                                  ? ` · Desc: ${formatDiscount(i.discountValue, i.discountType, sym)}`
+                                  : '';
+                              return `${i.quantity}× ${i.productName} (Costo: ${formatCurrency(cost, sym)} · Venta: ${formatCurrency(i.unitPrice, sym)}${disc})`;
+                            })
+                            .join(' | ')}
                         </p>
                       </td>
                       <td className="px-4 py-3 text-right font-mono tabular-nums">
@@ -304,35 +323,52 @@ export function ConsultasView() {
                   <th className="text-left font-semibold px-4 py-3">Ruta</th>
                   <th className="text-left font-semibold px-4 py-3">Cliente</th>
                   <th className="text-left font-semibold px-4 py-3">Estado</th>
+                  <th className="text-right font-semibold px-4 py-3 whitespace-nowrap">Descuento</th>
                   <th className="text-right font-semibold px-5 py-3">Total</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {results.invoices.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-5 py-10 text-center text-slate-500">
+                    <td colSpan={7} className="px-5 py-10 text-center text-slate-500">
                       Sin facturas que coincidan con la búsqueda.
                     </td>
                   </tr>
                 ) : (
-                  results.invoices.map((inv) => (
-                    <tr key={inv.id} className="hover:bg-slate-50/70">
-                      <td className="px-5 py-3 font-mono text-xs font-bold text-slate-900">
-                        {inv.invoiceNumber}
-                      </td>
-                      <td className="px-4 py-3 tabular-nums text-slate-600">
-                        {formatDateES(inv.date)}
-                      </td>
-                      <td className="px-4 py-3">{inv.routeName}</td>
-                      <td className="px-4 py-3 font-semibold text-slate-900">{inv.customerName}</td>
-                      <td className="px-4 py-3 text-xs capitalize font-medium text-slate-700">
-                        {inv.status}
-                      </td>
-                      <td className="px-5 py-3 text-right font-mono tabular-nums font-bold">
-                        {formatCurrency(inv.total, sym)}
-                      </td>
-                    </tr>
-                  ))
+                  results.invoices.map((inv) => {
+                    const lineDisc = inv.items.reduce(
+                      (acc, it) => acc + (it.discountAmount || 0),
+                      0
+                    );
+                    const totalDisc = round2(lineDisc + (inv.discount || 0));
+                    return (
+                      <tr key={inv.id} className="hover:bg-slate-50/70">
+                        <td className="px-5 py-3 font-mono text-xs font-bold text-slate-900">
+                          {inv.invoiceNumber}
+                        </td>
+                        <td className="px-4 py-3 tabular-nums text-slate-600">
+                          {formatDateES(inv.date)}
+                        </td>
+                        <td className="px-4 py-3">{inv.routeName}</td>
+                        <td className="px-4 py-3 font-semibold text-slate-900">{inv.customerName}</td>
+                        <td className="px-4 py-3 text-xs capitalize font-medium text-slate-700">
+                          {inv.status}
+                        </td>
+                        <td className="px-4 py-3 text-right font-mono tabular-nums text-xs">
+                          {totalDisc > 0 ? (
+                            <span className="text-blue-700 font-semibold">
+                              −{formatCurrency(totalDisc, sym)}
+                            </span>
+                          ) : (
+                            <span className="text-slate-400">—</span>
+                          )}
+                        </td>
+                        <td className="px-5 py-3 text-right font-mono tabular-nums font-bold">
+                          {formatCurrency(inv.total, sym)}
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>

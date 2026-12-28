@@ -16,6 +16,8 @@ export type InvoiceSaleType = 'contado' | 'credito';
 
 export type InvoiceStatus = 'emitida' | 'pagada' | 'anulada';
 
+export type DiscountType = 'porcentaje' | 'monto';
+
 export type AppSection =
   | 'resumen'
   | 'inventario'
@@ -44,7 +46,9 @@ export interface Product {
   stock: number;
   minStock: number; // Default 500
   costPrice: number;
-  salePrice: number;
+  salePrice: number; // Precio por Unidad
+  discountType?: DiscountType;
+  discountValue?: number;
   updatedAt: string;
 }
 
@@ -67,7 +71,11 @@ export interface OrderItem {
   productName: string;
   sku: string;
   quantity: number;
+  costPrice?: number;
   unitPrice: number;
+  discountType?: DiscountType;
+  discountValue?: number;
+  discountAmount?: number;
   subtotal: number;
 }
 
@@ -132,7 +140,11 @@ export interface InvoiceItem {
   sku: string;
   description: string;
   quantity: number;
+  costPrice?: number;
   unitPrice: number;
+  discountType?: DiscountType;
+  discountValue?: number;
+  discountAmount?: number;
   subtotal: number;
 }
 
