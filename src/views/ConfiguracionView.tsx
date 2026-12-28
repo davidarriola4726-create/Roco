@@ -51,7 +51,7 @@ export function ConfiguracionView() {
       nextInvoiceCorrelative: Math.max(1, Number(form.nextInvoiceCorrelative) || 1),
       defaultTaxRate: Math.max(0, Math.min(30, Number(form.defaultTaxRate) || 0)),
       globalMinStockAlert: Math.max(0, Number(form.globalMinStockAlert) || 500),
-      adminPin: form.adminPin.trim() || '1234',
+      adminPin: form.adminPin.trim() || 'ROCO 2026',
       routes,
     });
   };

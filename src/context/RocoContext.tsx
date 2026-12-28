@@ -223,7 +223,7 @@ export function RocoProvider({ children }: { children: React.ReactNode }) {
 
   const login = useCallback(
     (username: string, password: string): ActionResult => {
-      const result = authenticateUser(username, password, dataset.settings.adminPin || '1234');
+      const result = authenticateUser(username, password, dataset.settings.adminPin || 'ROCO 2026');
       if (!result.ok) {
         return { ok: false, error: result.error };
       }
@@ -261,7 +261,7 @@ export function RocoProvider({ children }: { children: React.ReactNode }) {
         pushToast('info', 'Sesión cambiada a Ruta 1 (Vendedor)');
         return { ok: true };
       }
-      const requiredPin = dataset.settings.adminPin || '1234';
+      const requiredPin = dataset.settings.adminPin || 'ROCO 2026';
       if (pin !== requiredPin) {
         return { ok: false, error: 'PIN de Administrador incorrecto.' };
       }

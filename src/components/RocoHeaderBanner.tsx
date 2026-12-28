@@ -12,17 +12,17 @@ interface RocoHeaderBannerProps {
  * No extra background bars, borders, or colored wrappers around the image.
  */
 export function RocoHeaderBanner({ compact = false, rounded = false }: RocoHeaderBannerProps) {
-  const maxHeightClass = compact ? 'max-h-[120px]' : 'max-h-[180px]';
+  const heightClass = compact
+    ? 'h-[110px]'
+    : 'h-[135px] sm:h-[168px] md:h-[190px] lg:h-[205px] xl:h-[220px]';
 
   return (
-    <div className="w-full m-0 p-0 flex items-center justify-center bg-transparent">
-      <img
-        src={rocoHeaderBanner}
-        alt="ROCO — Fuerza y Firmeza en tu camino"
-        className={`block max-w-full w-auto h-auto ${maxHeightClass} object-contain object-center m-0 p-0 select-none ${
-          rounded ? 'rounded-xl' : ''
-        }`}
-      />
-    </div>
+    <img
+      src={rocoHeaderBanner}
+      alt="ROCO — Fuerza y Firmeza en tu camino"
+      className={`block w-full ${heightClass} object-cover object-center m-0 p-0 border-0 outline-none select-none ${
+        rounded ? 'rounded-xl' : ''
+      }`}
+    />
   );
 }

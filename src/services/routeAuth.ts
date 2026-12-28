@@ -37,7 +37,7 @@ export function authenticateUser(
 
   // Administrator login
   if (normalizedUser === 'administrador' || normalizedUser === 'admin') {
-    const validAdminPass = adminPin?.trim() || '1234';
+    const validAdminPass = adminPin?.trim() || 'ROCO 2026';
     if (passInput !== validAdminPass) {
       return { ok: false, error: 'Contraseña de Administrador incorrecta.' };
     }

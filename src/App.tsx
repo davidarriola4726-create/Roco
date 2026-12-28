@@ -62,11 +62,11 @@ function RocoWorkspace() {
       {/* Always-visible full-width official header image + slim clean navigation strip */}
       <div
         ref={topHeaderRef}
-        className="no-print sticky top-0 z-40 w-full bg-white shadow-sm"
+        className="no-print sticky top-0 z-40 w-full m-0 p-0"
       >
         <RocoHeaderBanner />
 
-        <div className="h-12 bg-white border-b border-slate-200 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+        <div className="h-12 bg-white border-b border-slate-200 shadow-sm px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"

@@ -29,8 +29,7 @@ export function LoginView() {
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
-      {/* Centered official header image */}
-      <header className="sticky top-0 z-40 w-full m-0 p-0 bg-slate-50">
+      <header className="sticky top-0 z-40 w-full m-0 p-0 overflow-hidden leading-none">
         <RocoHeaderBanner />
       </header>
 
@@ -153,7 +152,7 @@ export function LoginView() {
                 Administrador
               </span>
               <span className="font-mono text-[11px] text-slate-500">
-                PIN: {dataset.settings.adminPin || '1234'}
+                PIN: {dataset.settings.adminPin || 'ROCO 2026'}
               </span>
             </button>
 

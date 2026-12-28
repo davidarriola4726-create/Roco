@@ -105,6 +105,10 @@ function normalizeDataset(parsed: Partial<RocoDataset>): RocoDataset {
       })
     : [];
 
+  const storedAdminPin = parsed.settings?.adminPin?.trim();
+  const adminPin =
+    !storedAdminPin || storedAdminPin === '1234' ? 'ROCO 2026' : storedAdminPin;
+
   return {
     version: 2,
     updatedAt: parsed.updatedAt || new Date().toISOString(),
@@ -117,6 +121,7 @@ function normalizeDataset(parsed: Partial<RocoDataset>): RocoDataset {
     settings: {
       ...DEFAULT_SETTINGS,
       ...(parsed.settings || {}),
+      adminPin,
       currencySymbol: 'Q',
       routes,
     },

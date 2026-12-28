@@ -28,7 +28,7 @@ export const DEFAULT_SETTINGS: SystemSettings = {
   defaultTaxRate: 0,
   globalMinStockAlert: 500,
   soundAlertEnabled: true,
-  adminPin: '1234',
+  adminPin: 'ROCO 2026',
   firebaseProjectId: '',
   firebaseConfigured: false,
   routes: DEFAULT_ROUTES,
