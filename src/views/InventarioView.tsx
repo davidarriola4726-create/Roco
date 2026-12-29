@@ -18,6 +18,7 @@ import { DiscountType, Product } from '../types/roco';
 import {
   computeEffectiveUnitPrice,
   exportToCsv,
+  findMatchingProduct,
   formatCurrency,
   formatDiscount,
   formatNumber,
@@ -215,6 +216,12 @@ export function InventarioView() {
     }
     setModalOpen(false);
   };
+
+  const matchedExisting = useMemo(() => {
+    if (editing) return undefined;
+    if (!form.sku.trim() && !form.name.trim()) return undefined;
+    return findMatchingProduct(dataset.products, form.sku, form.name);
+  }, [editing, form.sku, form.name, dataset.products]);
 
   const handleExport = () => {
     exportToCsv(
@@ -907,6 +914,23 @@ export function InventarioView() {
                 </div>
               </div>
 
+              {matchedExisting && (
+                <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg text-xs text-blue-900 space-y-0.5">
+                  <p className="font-semibold">
+                    Producto ya existente en inventario ({matchedExisting.sku})
+                  </p>
+                  <p className="text-blue-800">
+                    Para evitar duplicados, únicamente se sumará la cantidad ingresada a{' '}
+                    <strong>{matchedExisting.name}</strong> (Stock actual:{' '}
+                    <span className="font-mono font-semibold">{formatNumber(matchedExisting.stock)}</span> u. → Nuevo:{' '}
+                    <span className="font-mono font-semibold">
+                      {formatNumber(matchedExisting.stock + Math.max(0, Math.floor(Number(form.stock) || 0)))}
+                    </span>{' '}
+                    u.).
+                  </p>
+                </div>
+              )}
+
               {formError && <p className="text-xs text-red-600 font-medium">{formError}</p>}
 
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
@@ -921,7 +945,11 @@ export function InventarioView() {
                   type="submit"
                   className="px-4 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg"
                 >
-                  {editing ? 'Guardar cambios' : 'Crear producto'}
+                  {editing
+                    ? 'Guardar cambios'
+                    : matchedExisting
+                    ? 'Sumar cantidad al existente'
+                    : 'Crear producto'}
                 </button>
               </div>
             </form>

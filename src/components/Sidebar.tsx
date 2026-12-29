@@ -1,6 +1,7 @@
 import {
   BarChart3,
   CreditCard,
+  FileSpreadsheet,
   FileText,
   LayoutDashboard,
   LogOut,
@@ -30,6 +31,7 @@ const NAV_ITEMS: { id: AppSection; label: string; icon: typeof LayoutDashboard }
   { id: 'inventario', label: 'Inventario General', icon: Package },
   { id: 'ubicacion', label: 'Ubicación y Sección', icon: MapPin },
   { id: 'ingresos', label: 'Ingresos', icon: PackagePlus },
+  { id: 'importacion', label: 'Importación Excel', icon: FileSpreadsheet },
   { id: 'pedidos', label: 'Pedidos (12 Rutas)', icon: Truck },
   { id: 'creditos', label: 'Créditos y Pagos', icon: CreditCard },
   { id: 'facturacion', label: 'Facturación', icon: FileText },

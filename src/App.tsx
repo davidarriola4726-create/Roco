@@ -12,6 +12,7 @@ import { ResumenView } from './views/ResumenView';
 import { InventarioView } from './views/InventarioView';
 import { UbicacionView } from './views/UbicacionView';
 import { IngresosView } from './views/IngresosView';
+import { ImportacionExcelView } from './views/ImportacionExcelView';
 import { PedidosView } from './views/PedidosView';
 import { CreditosView } from './views/CreditosView';
 import { FacturacionView } from './views/FacturacionView';
@@ -24,6 +25,7 @@ const SECTION_TITLES: Record<AppSection, string> = {
   inventario: 'Inventario General',
   ubicacion: 'Ubicación y Sección',
   ingresos: 'Ingresos',
+  importacion: 'Importación Excel',
   pedidos: 'Pedidos · 12 Rutas',
   creditos: 'Créditos y Pagos',
   facturacion: 'Facturación',
@@ -129,6 +131,7 @@ function RocoWorkspace() {
           {section === 'inventario' && <InventarioView />}
           {section === 'ubicacion' && <UbicacionView />}
           {section === 'ingresos' && <IngresosView />}
+          {section === 'importacion' && <ImportacionExcelView onNavigate={setSection} />}
           {section === 'pedidos' && <PedidosView />}
           {section === 'creditos' && <CreditosView />}
           {section === 'facturacion' && <FacturacionView />}

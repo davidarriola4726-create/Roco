@@ -177,3 +177,30 @@ export function formatDiscount(
   return `${val % 1 === 0 ? val.toFixed(0) : val.toFixed(2).replace(/\.?0+$/, '')}%`;
 }
 
+export function normalizeProductKey(value: string): string {
+  return String(value ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function findMatchingProduct<T extends { sku: string; name: string }>(
+  products: T[],
+  sku: string,
+  name: string
+): T | undefined {
+  const skuKey = normalizeProductKey(sku);
+  if (skuKey) {
+    const bySku = products.find((p) => normalizeProductKey(p.sku) === skuKey);
+    if (bySku) return bySku;
+  }
+  const nameKey = normalizeProductKey(name);
+  if (nameKey) {
+    return products.find((p) => normalizeProductKey(p.name) === nameKey);
+  }
+  return undefined;
+}
+
+

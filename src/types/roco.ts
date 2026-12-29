@@ -23,6 +23,7 @@ export type AppSection =
   | 'inventario'
   | 'ubicacion'
   | 'ingresos'
+  | 'importacion'
   | 'pedidos'
   | 'creditos'
   | 'facturacion'

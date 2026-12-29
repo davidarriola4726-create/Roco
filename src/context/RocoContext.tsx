@@ -21,6 +21,7 @@ import {
   computeCreditStatus,
   computeLineDiscount,
   daysFromNowISO,
+  findMatchingProduct,
   formatCorrelative,
   makeId,
   recalculateCredit,
@@ -94,11 +95,42 @@ export interface AddInvoiceInput {
   notes: string;
 }
 
+export interface BulkImportRow {
+  sku: string;
+  name: string;
+  category?: string;
+  unit?: string;
+  quantity: number;
+  minStock?: number;
+  costPrice?: number;
+  salePrice?: number;
+  discountType?: DiscountType;
+  discountValue?: number;
+  warehouse?: string;
+  shelf?: string;
+}
+
+export interface BulkImportOptions {
+  supplier?: string;
+  reference?: string;
+  date?: string;
+  notes?: string;
+}
+
+export interface BulkImportResult extends ActionResult {
+  mergedCount: number;
+  createdCount: number;
+  totalUnitsAdded: number;
+}
+
 interface ActionResult {
   ok: boolean;
   error?: string;
   createdId?: string;
   alertProducts?: Product[];
+  merged?: boolean;
+  previousStock?: number;
+  newStock?: number;
 }
 
 interface RocoContextValue {
@@ -121,6 +153,7 @@ interface RocoContextValue {
 
   // Products (Admin only for mutations)
   addProduct: (input: Omit<Product, 'id' | 'updatedAt'>) => ActionResult;
+  bulkImportProducts: (rows: BulkImportRow[], options?: BulkImportOptions) => BulkImportResult;
   updateProduct: (id: string, patch: Partial<Omit<Product, 'id'>>) => ActionResult;
   deleteProduct: (id: string) => ActionResult;
 
@@ -312,12 +345,64 @@ export function RocoProvider({ children }: { children: React.ReactNode }) {
       if (denied) return denied;
       if (!input.name.trim()) return { ok: false, error: 'El nombre del producto es obligatorio.' };
       const now = new Date().toISOString();
+      const addedQty = Math.max(0, Math.floor(Number(input.stock) || 0));
+
+      // Regla fundamental: si el producto ya existe (mismo SKU o nombre), solo sumar la cantidad sin duplicar
+      const existing = findMatchingProduct(dataset.products, input.sku, input.name);
+      if (existing) {
+        const nextStock = existing.stock + addedQty;
+        const entry: InventoryEntry | null =
+          addedQty > 0
+            ? {
+                id: makeId('ent'),
+                productId: existing.id,
+                productName: existing.name,
+                quantity: addedQty,
+                unitCost: existing.costPrice,
+                supplier: 'Ingreso manual',
+                reference: `MAN-${Date.now().toString().slice(-5)}`,
+                date: todayISO(),
+                notes: 'Cantidad sumada a producto existente (sin duplicar)',
+                createdBy: role,
+                createdAt: now,
+              }
+            : null;
+        setDataset((prev) => ({
+          ...prev,
+          products: prev.products.map((p) =>
+            p.id === existing.id ? { ...p, stock: p.stock + addedQty, updatedAt: now } : p
+          ),
+          entries: entry ? [entry, ...prev.entries] : prev.entries,
+        }));
+        if (addedQty > 0) {
+          playSuccessChime();
+          pushToast(
+            'success',
+            'Cantidad sumada al producto existente',
+            `+${addedQty} u. a "${existing.name}" (Stock total: ${nextStock} u.) — sin duplicar`
+          );
+        } else {
+          pushToast(
+            'info',
+            'El producto ya existe en el inventario',
+            `"${existing.name}" no se duplicó (Stock actual: ${existing.stock} u.)`
+          );
+        }
+        return {
+          ok: true,
+          createdId: existing.id,
+          merged: true,
+          previousStock: existing.stock,
+          newStock: nextStock,
+        };
+      }
+
       const product: Product = {
         ...input,
         id: makeId('prod'),
         sku: input.sku.trim() || `RC-${Math.floor(100 + Math.random() * 900)}`,
         name: input.name.trim(),
-        stock: Math.max(0, Math.floor(Number(input.stock) || 0)),
+        stock: addedQty,
         minStock: Math.max(0, Math.floor(Number(input.minStock) || dataset.settings.globalMinStockAlert || 500)),
         costPrice: round2(Math.max(0, Number(input.costPrice) || 0)),
         salePrice: round2(Math.max(0, Number(input.salePrice) || 0)),
@@ -340,9 +425,151 @@ export function RocoProvider({ children }: { children: React.ReactNode }) {
         playSuccessChime();
         pushToast('success', 'Producto creado', product.name);
       }
-      return { ok: true, createdId: product.id };
+      return { ok: true, createdId: product.id, merged: false, previousStock: 0, newStock: product.stock };
     },
-    [dataset.settings.globalMinStockAlert, pushToast, requireAdmin, triggerLowStockAlert]
+    [dataset.products, dataset.settings.globalMinStockAlert, pushToast, requireAdmin, role, triggerLowStockAlert]
+  );
+
+  const bulkImportProducts = useCallback(
+    (rows: BulkImportRow[], options?: BulkImportOptions): BulkImportResult => {
+      const denied = requireAdmin();
+      if (denied) return { ...denied, mergedCount: 0, createdCount: 0, totalUnitsAdded: 0 };
+
+      const validRows = rows.filter((r) => (r.name || '').trim().length > 0);
+      if (validRows.length === 0) {
+        return {
+          ok: false,
+          error: 'No hay filas válidas con nombre de producto para importar.',
+          mergedCount: 0,
+          createdCount: 0,
+          totalUnitsAdded: 0,
+        };
+      }
+
+      const now = new Date().toISOString();
+      const entryDate = options?.date || todayISO();
+      const supplier = options?.supplier?.trim() || 'Importación Excel';
+      const baseRef = options?.reference?.trim() || `EXC-${entryDate.replace(/-/g, '')}`;
+      const baseNotes = options?.notes?.trim() || '';
+
+      const workingProducts: Product[] = dataset.products.map((p) => ({ ...p }));
+      const existingOriginalIds = new Set(dataset.products.map((p) => p.id));
+      const newEntries: InventoryEntry[] = [];
+      const mergedExistingIds = new Set<string>();
+      const createdNewIds = new Set<string>();
+      const lowCreated: Product[] = [];
+      let totalUnitsAdded = 0;
+
+      for (let i = 0; i < validRows.length; i += 1) {
+        const row = validRows[i];
+        const qty = Math.max(0, Math.floor(Number(row.quantity) || 0));
+        const cleanSku = (row.sku || '').trim();
+        const cleanName = (row.name || '').trim();
+
+        const match = findMatchingProduct(workingProducts, cleanSku, cleanName);
+        if (match) {
+          match.stock += qty;
+          match.updatedAt = now;
+          if (existingOriginalIds.has(match.id)) {
+            mergedExistingIds.add(match.id);
+          }
+          if (qty > 0) {
+            totalUnitsAdded += qty;
+            newEntries.push({
+              id: makeId('ent'),
+              productId: match.id,
+              productName: match.name,
+              quantity: qty,
+              unitCost: match.costPrice,
+              supplier,
+              reference: baseRef,
+              date: entryDate,
+              notes: baseNotes || 'Importación Excel (stock sumado sin duplicar)',
+              createdBy: role,
+              createdAt: now,
+            });
+          }
+        } else {
+          const discType: DiscountType = row.discountType === 'monto' ? 'monto' : 'porcentaje';
+          const rawDisc = Math.max(0, Number(row.discountValue) || 0);
+          const newProd: Product = {
+            id: makeId('prod'),
+            sku: cleanSku || `RC-${Math.floor(100 + Math.random() * 899)}-${i + 1}`,
+            name: cleanName,
+            category: (row.category || '').trim() || 'General',
+            unit: (row.unit || '').trim() || 'Unidad',
+            stock: qty,
+            minStock: Math.max(
+              0,
+              Math.floor(
+                row.minStock !== undefined && Number.isFinite(row.minStock)
+                  ? row.minStock
+                  : dataset.settings.globalMinStockAlert || 500
+              )
+            ),
+            costPrice: round2(Math.max(0, Number(row.costPrice) || 0)),
+            salePrice: round2(Math.max(0, Number(row.salePrice) || 0)),
+            discountType: discType,
+            discountValue:
+              discType === 'monto' ? round2(rawDisc) : round2(Math.min(100, rawDisc)),
+            warehouse: (row.warehouse || '').trim(),
+            shelf: (row.shelf || '').trim(),
+            updatedAt: now,
+          };
+          workingProducts.push(newProd);
+          createdNewIds.add(newProd.id);
+          if (qty > 0) {
+            totalUnitsAdded += qty;
+            newEntries.push({
+              id: makeId('ent'),
+              productId: newProd.id,
+              productName: newProd.name,
+              quantity: qty,
+              unitCost: newProd.costPrice,
+              supplier,
+              reference: baseRef,
+              date: entryDate,
+              notes: baseNotes || 'Importación Excel (producto nuevo)',
+              createdBy: role,
+              createdAt: now,
+            });
+          }
+        }
+      }
+
+      createdNewIds.forEach((id) => {
+        const p = workingProducts.find((item) => item.id === id);
+        if (p && p.stock <= p.minStock) lowCreated.push(p);
+      });
+
+      setDataset((prev) => ({
+        ...prev,
+        products: workingProducts,
+        entries: [...newEntries.reverse(), ...prev.entries],
+      }));
+
+      const mergedCount = mergedExistingIds.size;
+      const createdCount = createdNewIds.size;
+      if (lowCreated.length > 0) {
+        triggerLowStockAlert(lowCreated);
+      } else {
+        playSuccessChime();
+      }
+      pushToast(
+        'success',
+        'Importación de Excel completada',
+        `${mergedCount} existentes sumados · ${createdCount} nuevos creados · +${totalUnitsAdded.toLocaleString('es-ES')} u.`
+      );
+
+      return {
+        ok: true,
+        mergedCount,
+        createdCount,
+        totalUnitsAdded,
+        alertProducts: lowCreated,
+      };
+    },
+    [dataset.products, dataset.settings.globalMinStockAlert, pushToast, requireAdmin, role, triggerLowStockAlert]
   );
 
   const updateProduct = useCallback(
@@ -1235,6 +1462,7 @@ export function RocoProvider({ children }: { children: React.ReactNode }) {
     dismissToast,
     pushToast,
     addProduct,
+    bulkImportProducts,
     updateProduct,
     deleteProduct,
     addEntry,
