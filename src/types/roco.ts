@@ -21,6 +21,7 @@ export type DiscountType = 'porcentaje' | 'monto';
 export type AppSection =
   | 'resumen'
   | 'inventario'
+  | 'ubicacion'
   | 'ingresos'
   | 'pedidos'
   | 'creditos'
@@ -49,6 +50,8 @@ export interface Product {
   salePrice: number; // Precio por Unidad
   discountType?: DiscountType;
   discountValue?: number;
+  warehouse?: string; // Bodega
+  shelf?: string; // Anaquel
   updatedAt: string;
 }
 

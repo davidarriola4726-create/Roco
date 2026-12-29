@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Check,
   Download,
+  MapPin,
   Pencil,
   Plus,
   Printer,
@@ -44,6 +45,8 @@ export function InventarioView() {
     salePrice: '0',
     discountType: 'porcentaje' as DiscountType,
     discountValue: '0',
+    warehouse: '',
+    shelf: '',
   });
   const [formError, setFormError] = useState('');
 
@@ -139,7 +142,9 @@ export function InventarioView() {
           return (
             p.name.toLowerCase().includes(q) ||
             p.sku.toLowerCase().includes(q) ||
-            p.category.toLowerCase().includes(q)
+            p.category.toLowerCase().includes(q) ||
+            (p.warehouse || '').toLowerCase().includes(q) ||
+            (p.shelf || '').toLowerCase().includes(q)
           );
         }
         return true;
@@ -160,6 +165,8 @@ export function InventarioView() {
       salePrice: '0',
       discountType: 'porcentaje',
       discountValue: '0',
+      warehouse: '',
+      shelf: '',
     });
     setFormError('');
     setModalOpen(true);
@@ -178,6 +185,8 @@ export function InventarioView() {
       salePrice: String(p.salePrice),
       discountType: p.discountType === 'monto' ? 'monto' : 'porcentaje',
       discountValue: String(p.discountValue ?? 0),
+      warehouse: p.warehouse || '',
+      shelf: p.shelf || '',
     });
     setFormError('');
     setModalOpen(true);
@@ -196,6 +205,8 @@ export function InventarioView() {
       salePrice: Number(form.salePrice),
       discountType: form.discountType,
       discountValue: Number(form.discountValue) || 0,
+      warehouse: form.warehouse,
+      shelf: form.shelf,
     };
     const res = editing ? updateProduct(editing.id, payload) : addProduct(payload);
     if (!res.ok) {
@@ -213,6 +224,8 @@ export function InventarioView() {
         'Producto',
         'Categoría',
         'Unidad',
+        'Bodega',
+        'Anaquel',
         'Ingresos',
         'Salidas',
         'Existencia',
@@ -235,6 +248,8 @@ export function InventarioView() {
           p.name,
           p.category,
           p.unit,
+          (p.warehouse || '').trim() || 'Sin asignar',
+          (p.shelf || '').trim() || 'Sin asignar',
           mv.entries,
           mv.exits,
           p.stock,
@@ -310,7 +325,7 @@ export function InventarioView() {
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Buscar producto o código SKU..."
+              placeholder="Buscar producto, SKU, bodega o anaquel..."
               className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg bg-white text-slate-900 placeholder:text-slate-400"
             />
           </div>
@@ -419,6 +434,20 @@ export function InventarioView() {
                         <p className="text-xs text-slate-500">
                           {p.unit} · Mínimo: <span className="font-mono">{formatNumber(p.minStock)}</span>
                         </p>
+                        {(p.warehouse || '').trim() || (p.shelf || '').trim() ? (
+                          <p className="text-[11px] text-slate-600 flex items-center gap-1 mt-0.5">
+                            <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
+                            <span>
+                              {(p.warehouse || '').trim() || 'Sin bodega'} ·{' '}
+                              <span className="font-mono">{(p.shelf || '').trim() || 'Sin anaquel'}</span>
+                            </span>
+                          </p>
+                        ) : (
+                          <p className="text-[11px] text-slate-400 flex items-center gap-1 mt-0.5">
+                            <MapPin className="w-3 h-3 shrink-0" />
+                            <span>Sin ubicación</span>
+                          </p>
+                        )}
                       </td>
                       <td className="px-4 py-3 text-slate-600 whitespace-nowrap">{p.category}</td>
                       <td className="px-4 py-3 text-right font-mono tabular-nums text-emerald-700">
@@ -726,6 +755,57 @@ export function InventarioView() {
                     placeholder="Unidad, Caja, Bolsa..."
                     className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
                   />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">Bodega</label>
+                  <input
+                    type="text"
+                    list="inv-bodegas"
+                    value={form.warehouse}
+                    onChange={(e) => setForm({ ...form, warehouse: e.target.value })}
+                    placeholder="Ej. Bodega A"
+                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                  />
+                  <datalist id="inv-bodegas">
+                    {Array.from(
+                      new Set(
+                        dataset.products
+                          .map((p) => (p.warehouse || '').trim())
+                          .filter(Boolean)
+                      )
+                    )
+                      .sort((a, b) => a.localeCompare(b))
+                      .map((w) => (
+                        <option key={w} value={w} />
+                      ))}
+                  </datalist>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">Anaquel</label>
+                  <input
+                    type="text"
+                    list="inv-anaqueles"
+                    value={form.shelf}
+                    onChange={(e) => setForm({ ...form, shelf: e.target.value })}
+                    placeholder="Ej. Anaquel A-1"
+                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                  />
+                  <datalist id="inv-anaqueles">
+                    {Array.from(
+                      new Set(
+                        dataset.products
+                          .map((p) => (p.shelf || '').trim())
+                          .filter(Boolean)
+                      )
+                    )
+                      .sort((a, b) => a.localeCompare(b))
+                      .map((s) => (
+                        <option key={s} value={s} />
+                      ))}
+                  </datalist>
                 </div>
               </div>
 

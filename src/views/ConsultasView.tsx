@@ -12,7 +12,7 @@ import {
   round2,
 } from '../utils/format';
 
-type ResultTab = 'pedidos' | 'facturas' | 'creditos' | 'ingresos';
+type ResultTab = 'pedidos' | 'facturas' | 'creditos' | 'ingresos' | 'ubicacion';
 
 export function ConsultasView() {
   const { dataset } = useRoco();
@@ -101,7 +101,20 @@ export function ConsultasView() {
       return true;
     });
 
-    return { orders, invoices, credits, entries };
+    const products = dataset.products
+      .filter((p) => {
+        if (!pq) return true;
+        return (
+          p.name.toLowerCase().includes(pq) ||
+          p.sku.toLowerCase().includes(pq) ||
+          p.category.toLowerCase().includes(pq) ||
+          (p.warehouse || '').toLowerCase().includes(pq) ||
+          (p.shelf || '').toLowerCase().includes(pq)
+        );
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
+
+    return { orders, invoices, credits, entries, products };
   }, [dataset, productQuery, routeId, dateFrom, dateTo, creditStatus, invoiceNumber]);
 
   return (
@@ -133,7 +146,7 @@ export function ConsultasView() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
           <div className="xl:col-span-2">
             <label className="block text-xs font-medium text-slate-700 mb-1">
-              Producto / Cliente
+              Producto / Cliente / Ubicación
             </label>
             <div className="relative">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -141,7 +154,7 @@ export function ConsultasView() {
                 type="text"
                 value={productQuery}
                 onChange={(e) => setProductQuery(e.target.value)}
-                placeholder="Ej. Agua, Aceite, RC-101..."
+                placeholder="Ej. Agua, RC-101, Bodega A, A-1..."
                 className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
               />
             </div>
@@ -231,6 +244,7 @@ export function ConsultasView() {
             { id: 'facturas', label: 'Facturas', count: results.invoices.length },
             { id: 'creditos', label: 'Créditos y deudas', count: results.credits.length },
             { id: 'ingresos', label: 'Ingresos', count: results.entries.length },
+            { id: 'ubicacion', label: 'Ubicación / Inventario', count: results.products.length },
           ] as const
         ).map((t) => (
           <button
@@ -451,6 +465,81 @@ export function ConsultasView() {
                       </td>
                     </tr>
                   ))
+                )}
+              </tbody>
+            </table>
+          )}
+
+          {tab === 'ubicacion' && (
+            <table className="w-full text-sm">
+              <thead className="bg-slate-50 text-slate-600 text-xs border-b border-slate-200">
+                <tr>
+                  <th className="text-left font-semibold px-5 py-3">SKU</th>
+                  <th className="text-left font-semibold px-4 py-3">Producto</th>
+                  <th className="text-left font-semibold px-4 py-3">Categoría</th>
+                  <th className="text-left font-semibold px-4 py-3">Bodega</th>
+                  <th className="text-left font-semibold px-4 py-3">Anaquel</th>
+                  <th className="text-right font-semibold px-4 py-3">Stock</th>
+                  <th className="text-right font-semibold px-4 py-3 whitespace-nowrap">P. Costo</th>
+                  <th className="text-right font-semibold px-4 py-3 whitespace-nowrap">P. Venta</th>
+                  <th className="text-right font-semibold px-5 py-3 whitespace-nowrap">Descuento</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {results.products.length === 0 ? (
+                  <tr>
+                    <td colSpan={9} className="px-5 py-10 text-center text-slate-500">
+                      Sin productos que coincidan con la búsqueda.
+                    </td>
+                  </tr>
+                ) : (
+                  results.products.map((p) => {
+                    const w = (p.warehouse || '').trim();
+                    const s = (p.shelf || '').trim();
+                    return (
+                      <tr key={p.id} className="hover:bg-slate-50/70">
+                        <td className="px-5 py-3 font-mono text-xs text-slate-600 whitespace-nowrap">
+                          {p.sku}
+                        </td>
+                        <td className="px-4 py-3 font-semibold text-slate-900">{p.name}</td>
+                        <td className="px-4 py-3 text-slate-600 whitespace-nowrap">{p.category}</td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          {w ? (
+                            <span className="font-medium text-slate-900">{w}</span>
+                          ) : (
+                            <span className="text-xs text-slate-400">Sin asignar</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          {s ? (
+                            <span className="font-mono text-xs font-semibold text-slate-800">{s}</span>
+                          ) : (
+                            <span className="text-xs text-slate-400">Sin asignar</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-right font-mono tabular-nums font-semibold">
+                          {formatNumber(p.stock)}
+                        </td>
+                        <td className="px-4 py-3 text-right font-mono tabular-nums text-slate-700 whitespace-nowrap">
+                          {formatCurrency(p.costPrice, sym)}
+                        </td>
+                        <td className="px-4 py-3 text-right font-mono tabular-nums text-slate-900 whitespace-nowrap">
+                          {formatCurrency(p.salePrice, sym)}
+                        </td>
+                        <td className="px-5 py-3 text-right font-mono tabular-nums whitespace-nowrap">
+                          <span
+                            className={
+                              (p.discountValue || 0) > 0
+                                ? 'text-blue-700 font-semibold'
+                                : 'text-slate-400'
+                            }
+                          >
+                            {formatDiscount(p.discountValue, p.discountType, sym)}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>

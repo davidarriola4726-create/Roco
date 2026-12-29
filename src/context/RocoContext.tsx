@@ -326,6 +326,8 @@ export function RocoProvider({ children }: { children: React.ReactNode }) {
           input.discountType === 'monto'
             ? round2(Math.max(0, Number(input.discountValue) || 0))
             : round2(Math.min(100, Math.max(0, Number(input.discountValue) || 0))),
+        warehouse: input.warehouse?.trim() || '',
+        shelf: input.shelf?.trim() || '',
         updatedAt: now,
       };
       setDataset((prev) => ({
@@ -379,6 +381,9 @@ export function RocoProvider({ children }: { children: React.ReactNode }) {
                 ? round2(Math.max(0, rawVal))
                 : round2(Math.min(100, Math.max(0, rawVal)));
             })(),
+            warehouse:
+              patch.warehouse !== undefined ? patch.warehouse.trim() : p.warehouse || '',
+            shelf: patch.shelf !== undefined ? patch.shelf.trim() : p.shelf || '',
             updatedAt: now,
           };
           if (next.stock <= next.minStock && p.stock > p.minStock) {

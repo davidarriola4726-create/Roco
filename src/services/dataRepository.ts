@@ -114,6 +114,8 @@ function normalizeDataset(parsed: Partial<RocoDataset>): RocoDataset {
         ...p,
         discountType: p.discountType === 'monto' ? ('monto' as const) : ('porcentaje' as const),
         discountValue: Math.max(0, Number(p.discountValue) || 0),
+        warehouse: typeof p.warehouse === 'string' ? p.warehouse.trim() : '',
+        shelf: typeof p.shelf === 'string' ? p.shelf.trim() : '',
       }))
     : [];
 

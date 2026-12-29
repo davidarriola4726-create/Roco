@@ -10,6 +10,7 @@ import { RocoHeaderBanner } from './components/RocoHeaderBanner';
 import { LoginView } from './views/LoginView';
 import { ResumenView } from './views/ResumenView';
 import { InventarioView } from './views/InventarioView';
+import { UbicacionView } from './views/UbicacionView';
 import { IngresosView } from './views/IngresosView';
 import { PedidosView } from './views/PedidosView';
 import { CreditosView } from './views/CreditosView';
@@ -21,6 +22,7 @@ import { ConfiguracionView } from './views/ConfiguracionView';
 const SECTION_TITLES: Record<AppSection, string> = {
   resumen: 'Resumen',
   inventario: 'Inventario General',
+  ubicacion: 'Ubicación y Sección',
   ingresos: 'Ingresos',
   pedidos: 'Pedidos · 12 Rutas',
   creditos: 'Créditos y Pagos',
@@ -125,6 +127,7 @@ function RocoWorkspace() {
 
           {section === 'resumen' && <ResumenView onNavigate={setSection} />}
           {section === 'inventario' && <InventarioView />}
+          {section === 'ubicacion' && <UbicacionView />}
           {section === 'ingresos' && <IngresosView />}
           {section === 'pedidos' && <PedidosView />}
           {section === 'creditos' && <CreditosView />}

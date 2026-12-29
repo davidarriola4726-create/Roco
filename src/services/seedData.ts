@@ -48,6 +48,8 @@ export function createSeedDataset(): RocoDataset {
       minStock: 500,
       costPrice: 1.75,
       salePrice: 3.50,
+      warehouse: 'Bodega A',
+      shelf: 'Anaquel A-1',
       updatedAt: now,
     },
     {
@@ -60,6 +62,8 @@ export function createSeedDataset(): RocoDataset {
       minStock: 500,
       costPrice: 7.25,
       salePrice: 12.00,
+      warehouse: 'Bodega A',
+      shelf: 'Anaquel A-2',
       updatedAt: now,
     },
     {
@@ -72,6 +76,8 @@ export function createSeedDataset(): RocoDataset {
       minStock: 500,
       costPrice: 4.10,
       salePrice: 7.50,
+      warehouse: 'Bodega A',
+      shelf: 'Anaquel A-3',
       updatedAt: now,
     },
     {
@@ -84,6 +90,8 @@ export function createSeedDataset(): RocoDataset {
       minStock: 500,
       costPrice: 6.50,
       salePrice: 10.50,
+      warehouse: 'Bodega B',
+      shelf: 'Anaquel B-1',
       updatedAt: now,
     },
     {
@@ -96,6 +104,8 @@ export function createSeedDataset(): RocoDataset {
       minStock: 500,
       costPrice: 11.20,
       salePrice: 17.00,
+      warehouse: 'Bodega B',
+      shelf: 'Anaquel B-2',
       updatedAt: now,
     },
     {
@@ -108,6 +118,8 @@ export function createSeedDataset(): RocoDataset {
       minStock: 500,
       costPrice: 8.80,
       salePrice: 14.00,
+      warehouse: 'Bodega B',
+      shelf: 'Anaquel B-3',
       updatedAt: now,
     },
     {
@@ -120,6 +132,8 @@ export function createSeedDataset(): RocoDataset {
       minStock: 500,
       costPrice: 9.75,
       salePrice: 16.00,
+      warehouse: 'Bodega C',
+      shelf: 'Anaquel C-1',
       updatedAt: now,
     },
     {
@@ -132,6 +146,8 @@ export function createSeedDataset(): RocoDataset {
       minStock: 500,
       costPrice: 8.50,
       salePrice: 14.50,
+      warehouse: 'Bodega C',
+      shelf: 'Anaquel C-2',
       updatedAt: now,
     },
     {
@@ -144,6 +160,8 @@ export function createSeedDataset(): RocoDataset {
       minStock: 500,
       costPrice: 5.25,
       salePrice: 9.50,
+      warehouse: 'Bodega B',
+      shelf: 'Anaquel B-4',
       updatedAt: now,
     },
   ];

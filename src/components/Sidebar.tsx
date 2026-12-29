@@ -4,6 +4,7 @@ import {
   FileText,
   LayoutDashboard,
   LogOut,
+  MapPin,
   Package,
   PackagePlus,
   Search,
@@ -27,6 +28,7 @@ interface SidebarProps {
 const NAV_ITEMS: { id: AppSection; label: string; icon: typeof LayoutDashboard }[] = [
   { id: 'resumen', label: 'Resumen', icon: LayoutDashboard },
   { id: 'inventario', label: 'Inventario General', icon: Package },
+  { id: 'ubicacion', label: 'Ubicación y Sección', icon: MapPin },
   { id: 'ingresos', label: 'Ingresos', icon: PackagePlus },
   { id: 'pedidos', label: 'Pedidos (12 Rutas)', icon: Truck },
   { id: 'creditos', label: 'Créditos y Pagos', icon: CreditCard },
